@@ -165,12 +165,16 @@ def val_email(e, comp):
 run_seen = set()
 filtered = []
 query_match = {}
+# Skip own-brand companies — they're our own postings, never pitch ourselves
+OWN_COMPANIES = ["abc trainings", "avinash chate", "the future corporate", "thefuturecorporate"]
 for o in openings:
     desc = (o.get("description") or "").lower()
     title = (o.get("positionName") or "").lower()
     company = (o.get("company") or "").strip()
     loc = (o.get("location") or "").lower()
     full = title + " " + desc + " " + loc
+    if any(own in company.lower() for own in OWN_COMPANIES):
+        continue  # own-company posting, skip entirely
     if SENIOR.search(full):
         continue
     if not FRESH.search(full):
@@ -238,9 +242,10 @@ if rows:
     pipeline.append_rows(rows, value_input_option="RAW")
 L(f"Dedup: {len(rows)} new ({reposts} reposts), {recent_dupes} recent, {dead_skips} dead")
 
-# Auto-pitch
+# Auto-pitch — but never send same email twice in one run
 pitched = 0
 retries = 0
+emails_sent = set()  # per-run dedup
 REPLY_TO = "Hr3@abctrainings.in, hr5@abctrainings.in"
 for r in rows:
     if time.time() - run_start > 600:
@@ -252,6 +257,9 @@ for r in rows:
         continue
     if not val_email(email, r[1]):
         continue
+    if email.lower() in emails_sent:
+        continue  # already pitched this email today
+    emails_sent.add(email.lower())
     html = (
         f"<p>Dear HR Team,</p>"
         f"<p>I came across your opening for <strong>{r[6]}</strong> at {r[1]} in {r[5]}, requiring {r[7]}. "
