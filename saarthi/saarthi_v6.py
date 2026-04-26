@@ -273,6 +273,16 @@ for r in rows:
     try:
         requests.post(HR5_WEBHOOK, json=payload, timeout=20, allow_redirects=True)
         pitched += 1
+        # Update Status to Pitched-<date> so we don't re-pitch tomorrow
+        # Find the sheet row index for this email and update
+        for idx, sheet_r in enumerate(rows, start=2):
+            if sheet_r[4] == email:
+                try:
+                    pipeline.update_cell(idx + len(existing) - len(rows), 14, f"Pitched-{today}")
+                    pipeline.update_cell(idx + len(existing) - len(rows), 15, today)
+                except Exception:
+                    pass
+                break
     except Exception:
         retries += 1
     time.sleep(2)
